@@ -160,3 +160,15 @@ cython_debug/
 #.idea/
 
 *.csv
+# Airflow local environment
+part1_airflow/logs/*
+!part1_airflow/logs/sheduler
+part1_airflow/logs/sheduler/*
+!part1_airflow/logs/sheduler/.gitignore
+airflow.cfg
+airflow.db
+webserver_config.py
+
+# Local data files
+data/*
+!data/.gitignore

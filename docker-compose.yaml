@@ -1,0 +1,125 @@
+# Локальный Airflow 2.7.3 + PostgreSQL для данных (Windows / Docker Desktop)
+#
+# Сервисы:
+#   postgres-meta      — служебная БД Airflow (метаданные), наружу не торчит
+#   postgres-data      — ВАША база для таблиц, с Windows: localhost:${DATA_DB_PORT}
+#   airflow-init       — одноразово создаёт схему метаданных и пользователя admin
+#   airflow-webserver  — веб-интерфейс http://localhost:8080 (admin / admin)
+#   airflow-scheduler, airflow-triggerer
+#
+# Образ Airflow собирается из Dockerfile с пакетами из requirements.txt.
+
+# Имя проекта закреплено: тома с данными (pg-data, pg-meta) не зависят от
+# имени папки, в которой лежит репозиторий.
+name: airflow_local
+
+x-airflow-common: &airflow-common
+  image: airflow-local:${AIRFLOW_VERSION:-2.7.3}
+  environment:
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres-meta:5432/airflow
+    AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+    AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "true"
+    # Позволяет передавать pandas.DataFrame между задачами через XCom
+    AIRFLOW__CORE__ENABLE_XCOM_PICKLING: "true"
+    AIRFLOW__CORE__FERNET_KEY: ${AIRFLOW_FERNET_KEY:-}
+    AIRFLOW__CORE__DEFAULT_TIMEZONE: Europe/Moscow
+    AIRFLOW__WEBSERVER__SECRET_KEY: ${AIRFLOW_SECRET_KEY:-local-dev-secret-change-me}
+    AIRFLOW__WEBSERVER__DEFAULT_UI_TIMEZONE: Europe/Moscow
+    # Готовое подключение к базе данных для DAG-ов (conn_id = data_pg)
+    AIRFLOW_CONN_DATA_PG: postgresql://${DATA_DB_USER}:${DATA_DB_PASSWORD}@postgres-data:5432/${DATA_DB_NAME}
+  volumes:
+    - ./part1_airflow/dags:/opt/airflow/dags
+    - ./part1_airflow/logs:/opt/airflow/logs
+    - ./part1_airflow/plugins:/opt/airflow/plugins
+    - ./data:/opt/airflow/data
+  user: "50000:0"
+  depends_on: &airflow-depends
+    postgres-meta:
+      condition: service_healthy
+    postgres-data:
+      condition: service_healthy
+
+services:
+  postgres-meta:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD: airflow
+      POSTGRES_DB: airflow
+    volumes:
+      - pg-meta:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "airflow"]
+      interval: 5s
+      retries: 10
+    restart: unless-stopped
+
+  postgres-data:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: ${DATA_DB_USER}
+      POSTGRES_PASSWORD: ${DATA_DB_PASSWORD}
+      POSTGRES_DB: ${DATA_DB_NAME}
+    ports:
+      - "${DATA_DB_PORT:-5433}:5432"
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+      - ./data:/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "${DATA_DB_USER}", "-d", "${DATA_DB_NAME}"]
+      interval: 5s
+      retries: 10
+    restart: unless-stopped
+
+  airflow-init:
+    <<: *airflow-common
+    # Образ собирается только здесь, остальные сервисы используют готовый
+    build:
+      context: .
+      args:
+        AIRFLOW_VERSION: ${AIRFLOW_VERSION:-2.7.3}
+        PYTHON_VERSION: ${PYTHON_VERSION:-3.11}
+    command:
+      - bash
+      - -c
+      - |
+        airflow db migrate &&
+        (airflow users create --username admin --password admin \
+          --firstname Admin --lastname User --role Admin \
+          --email admin@example.com || true) &&
+        airflow version
+    restart: "no"
+
+  airflow-webserver:
+    <<: *airflow-common
+    command: webserver
+    ports:
+      - "8080:8080"
+    depends_on:
+      <<: *airflow-depends
+      airflow-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  airflow-scheduler:
+    <<: *airflow-common
+    command: scheduler
+    depends_on:
+      <<: *airflow-depends
+      airflow-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  airflow-triggerer:
+    <<: *airflow-common
+    command: triggerer
+    depends_on:
+      <<: *airflow-depends
+      airflow-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+volumes:
+  pg-meta:
+  pg-data:
