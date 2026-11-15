@@ -1,0 +1,5 @@
+[core]
+    remote = s3remote
+['remote "s3remote"']
+    url = s3://mle-20261115-6dce84b7fd3e/dvc
+    endpointurl = https://storage.yandexcloud.net

@@ -1,0 +1,51 @@
+# DVC-пайплайн обучения модели оценки стоимости квартиры (этап 3).
+# Запуск из этой папки: dvc repro
+
+stages:
+  get_data:
+    desc: Выгружает очищенный датасет из персональной базы данных в CSV
+    cmd: python scripts/get_data.py
+    deps:
+      - scripts/get_data.py
+      - scripts/pipeline.py
+    params:
+      - data
+      - features
+    outs:
+      - data/initial_data.csv
+
+  fit_model:
+    desc: Обучает базовую модель на обучающей выборке
+    cmd: python scripts/fit_model.py
+    deps:
+      - scripts/fit_model.py
+      - scripts/pipeline.py
+      - data/initial_data.csv
+    params:
+      - data
+      - split
+      - features
+      - model
+    outs:
+      - models/fitted_model.pkl
+
+  evaluate_model:
+    desc: Считает метрики на кросс-валидации и отложенной выборке
+    cmd: python scripts/evaluate_model.py
+    deps:
+      - scripts/evaluate_model.py
+      - scripts/pipeline.py
+      - data/initial_data.csv
+      - models/fitted_model.pkl
+    params:
+      - data
+      - split
+      - features
+      - model
+      - evaluate
+    metrics:
+      - cv_results/metrics.json:
+          cache: false
+    outs:
+      - cv_results/cv_res.json:
+          cache: false

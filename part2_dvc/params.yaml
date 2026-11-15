@@ -1,0 +1,54 @@
+# Параметры DVC-пайплайна обучения модели оценки стоимости квартиры (этап 3).
+
+data:
+  # таблица с очищенным датасетом, результат DAG-а clean_real_estate_dataset
+  source_table: public.clean_real_estate_dataset
+  raw_path: data/initial_data.csv
+  index_col: flat_id
+  target_col: price
+
+split:
+  test_size: 0.2
+  random_state: 42
+
+features:
+  # масштабируем: разные единицы измерения (метры, годы, градусы, этажи)
+  numeric:
+    - floor
+    - kitchen_area
+    - living_area
+    - rooms
+    - total_area
+    - build_year
+    - latitude
+    - longitude
+    - ceiling_height
+    - flats_count
+    - floors_total
+  # тип дома — категория, а не число: кодируем one-hot
+  categorical:
+    - building_type_int
+  # бинарные признаки передаём как есть
+  binary:
+    - is_apartment
+    - has_elevator
+  # building_id — идентификатор дома, для модели бесполезен и даёт утечку
+  drop:
+    - building_id
+
+model:
+  # базовая модель MVP; доступные варианты — linear_regression, random_forest
+  # (список в scripts/pipeline.py, MODELS)
+  name: linear_regression
+  # аргументы конструктора модели, например для random_forest:
+  # kwargs: {n_estimators: 200, min_samples_leaf: 2, n_jobs: -1, random_state: 42}
+  kwargs: {}
+  # цена распределена с длинным правым хвостом, поэтому учим модель на log(price)
+  # и возвращаем рубли обратным преобразованием
+  log_target: true
+  path: models/fitted_model.pkl
+
+evaluate:
+  n_splits: 5
+  metrics_path: cv_results/metrics.json
+  cv_results_path: cv_results/cv_res.json
