@@ -36,28 +36,62 @@ DAG [`real_estate_dataset`](part1_airflow/dags/real_estate_dataset.py) объе�
 * целевая переменная: `price`.
 
 Результат запуска: 141 362 строки, 18 колонок, первичный ключ `flat_id`.
-Глубокая очистка данных (пропуски, выбросы, дубли объявлений) — задача
-следующих этапов проекта, здесь датасет только собирается.
+На этом этапе датасет только собирается, очистка — следующий этап.
 
-### Структура
+## Этап 2. Очистка данных
+
+Анализ данных — в ноутбуке
+[`eda_cleaning.ipynb`](part1_airflow/notebooks/eda_cleaning.ipynb): найденные
+проблемы, функции-исправления и сравнение распределений до и после. Те же
+функции лежат в
+[`steps/clean_flats.py`](part1_airflow/plugins/steps/clean_flats.py) и
+вызываются DAG-ом
+[`clean_real_estate_dataset`](part1_airflow/dags/clean_real_estate_dataset.py):
+он читает `public.real_estate_dataset`, чистит данные и перезаписывает
+результат в `public.clean_real_estate_dataset`.
+
+Что нашли в данных и что с этим сделали (количества — по собранному датасету):
+
+| Проблема | Сколько | Решение |
+| --- | --- | --- |
+| дубли объявлений: одна квартира под разными `flat_id` | 9 116 | `remove_duplicates` — дедупликация по всем признакам, кроме ключа |
+| нулевые `living_area` / `kitchen_area` — скрытые пропуски | 18 588 / 11 701 | `fill_missing_values` — медианная доля от общей площади в разрезе числа комнат |
+| противоречивая разбивка: жилая + кухня больше общей площади | 152 | `fill_missing_values` — разбивка пересчитывается заново |
+| высота потолков вне диапазона 2,2–5 м (встречается 27 м) | 41 | `fill_missing_values` — замена медианой |
+| невозможные значения: цена от 11 ₽, площадь 11 м², цена метра до 264 млн ₽/м² | 587 | `remove_outliers` — доменные правила |
+| длинные хвосты распределения цены и цены метра | 9 327 | `remove_outliers` — IQR (k = 1,5) по `log10` |
+| константный признак `studio` (ни одной студии) | 1 колонка | удаляется в `clean_flats` |
+
+Явных `NULL` в данных нет — пропуски закодированы нулями, поэтому их поиск
+вынесен в отдельный шаг. Границы IQR считаются по логарифму: на исходной шкале
+фильтр срезал бы 10% данных, включая нормальные дорогие квартиры.
+
+Результат: 122 332 строки (86,5% исходных), 17 колонок — без дублей, пропусков
+и невозможных значений.
+
+## Структура репозитория
 
 ```
 part1_airflow/
   dags/
-    real_estate_dataset.py   # DAG сбора датасета (TaskFlow API, декораторы)
-    example_postgres.py      # примеры из шаблона локального окружения
-    load_csv.py              # загрузка исходных CSV в базу
+    real_estate_dataset.py        # этап 1: сбор датасета
+    clean_real_estate_dataset.py  # этап 2: очистка датасета
+    example_postgres.py           # примеры из шаблона локального окружения
+    load_csv.py                   # загрузка исходных CSV в базу
   plugins/
-    telegram_notifier.py     # плагин оповещений в Telegram
-  sql/                       # DDL исходных таблиц flats и buildings
-  logs/, notebooks/
-part2_dvc/                   # следующие этапы проекта
-docker-compose.yaml          # локальное окружение: Airflow 2.7.3 + PostgreSQL
-Dockerfile                   # образ Airflow с пакетами part1_airflow/requirements.txt
-.env.example                 # шаблон локальных настроек
+    telegram_notifier.py          # плагин оповещений в Telegram
+    steps/clean_flats.py          # функции очистки данных
+  notebooks/
+    eda_cleaning.ipynb            # этап 2: анализ данных и функции очистки
+  sql/                            # DDL исходных таблиц flats и buildings
+  logs/
+part2_dvc/                        # следующий этап проекта
+docker-compose.yaml               # локальное окружение: Airflow 2.7.3 + PostgreSQL
+Dockerfile                        # образ Airflow с пакетами part1_airflow/requirements.txt
+.env.example                      # шаблон локальных настроек
 ```
 
-### Локальный запуск окружения
+## Локальный запуск окружения
 
 1. Поднять Airflow и базу данных:
 
@@ -77,9 +111,20 @@ Dockerfile                   # образ Airflow с пакетами part1_airf
    `telegram_chat_id`. Вместо переменных можно создать подключение
    `telegram_default` (Conn Type: HTTP, Password: токен бота, Host: `chat_id`).
 
-3. Запустить DAG — включить `real_estate_dataset` в интерфейсе Airflow или из
-   командной строки:
+3. Запустить DAG-и — включить их в интерфейсе Airflow или из командной строки.
+   Сначала сбор датасета:
 
    ```bash
    docker compose exec airflow-scheduler airflow dags trigger real_estate_dataset
    ```
+
+   затем очистка собранного датасета:
+
+   ```bash
+   docker compose exec airflow-scheduler airflow dags trigger clean_real_estate_dataset
+   ```
+
+4. Ноутбук с анализом данных запускается на хосте и подключается к базе на
+   `localhost:5433`; параметры подключения можно переопределить переменными
+   окружения `DB_DESTINATION_HOST`, `DB_DESTINATION_PORT`, `DB_DESTINATION_NAME`,
+   `DB_DESTINATION_USER`, `DB_DESTINATION_PASSWORD`.
