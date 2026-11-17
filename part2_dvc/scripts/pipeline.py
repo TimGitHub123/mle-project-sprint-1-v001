@@ -1,4 +1,3 @@
-"""Общий код шагов DVC-пайплайна: параметры, данные, разбиение, модель."""
 from __future__ import annotations
 
 import os
@@ -14,24 +13,25 @@ from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
-#: Корень DVC-проекта — папка, в которой лежат params.yaml и dvc.yaml.
 ROOT = Path(__file__).resolve().parent.parent
 
-#: Модели, которые можно выбрать в params.yaml ключом ``model.name``.
 MODELS = {
-    "linear_regression": LinearRegression,
-    "random_forest": RandomForestRegressor,
+    "linear_regression": LinearRegression
+    ,"random_forest": RandomForestRegressor
 }
 
 
 def load_params() -> dict:
-    """Читает params.yaml из корня DVC-проекта."""
+    """
+    Читает params.yaml из корня DVC-проекта
+    """
     with (ROOT / "params.yaml").open(encoding="utf-8") as f:
         return yaml.safe_load(f)
 
 
 def db_url() -> str:
-    """Строка подключения к персональной базе данных.
+    """
+    Строка подключения к персональной базе данных.
 
     Параметры берём из переменных окружения, значения по умолчанию
     соответствуют локальному docker-compose из этого репозитория.
@@ -45,27 +45,34 @@ def db_url() -> str:
 
 
 def path(relative: str) -> Path:
-    """Путь внутри DVC-проекта (не зависит от текущей директории)."""
+    """
+    Путь внутри DVC-проекта (не зависит от текущей директории)
+    """
     return ROOT / relative
 
 
 def feature_columns(params: dict) -> list[str]:
-    """Признаки, которые получает модель."""
+    """
+    Признаки, которые получает модель
+    """
     features = params["features"]
     return features["numeric"] + features["categorical"] + features["binary"]
 
 
 def read_dataset(params: dict) -> pd.DataFrame:
-    """Читает датасет, выгруженный шагом ``get_data``."""
+    """
+    Читает датасет, выгруженный шагом get_data
+    """
     data = pd.read_csv(path(params["data"]["raw_path"]))
     return data.set_index(params["data"]["index_col"])
 
 
 def split_dataset(data: pd.DataFrame, params: dict):
-    """Делит данные на обучающую и тестовую выборки.
+    """
+    Делит данные на обучающую и тестовую выборки.
 
-    Разбиение детерминировано (``random_state`` из params.yaml), поэтому шаги
-    обучения и оценки работают с одними и теми же выборками.
+    Разбиение детерминировано (random_state из params.yaml), поэтому шаги
+    обучения и оценки работают с одними и теми же выборками
     """
     target = params["data"]["target_col"]
     X = data[feature_columns(params)]
@@ -79,7 +86,9 @@ def split_dataset(data: pd.DataFrame, params: dict):
 
 
 def build_model(params: dict) -> Pipeline:
-    """Собирает пайплайн: предобработка признаков + линейная регрессия."""
+    """
+    Собирает пайплайн: предобработка признаков + линейная регрессия
+    """
     features = params["features"]
 
     preprocessor = ColumnTransformer(
@@ -103,7 +112,6 @@ def build_model(params: dict) -> Pipeline:
 
     regressor = MODELS[spec["name"]](**(spec.get("kwargs") or {}))
     if spec["log_target"]:
-        # учим на логарифме цены, предсказания возвращаем в рублях
         regressor = TransformedTargetRegressor(
             regressor=regressor, func=np.log, inverse_func=np.exp
         )

@@ -5,12 +5,12 @@ stages:
     deps:
     - path: scripts/get_data.py
       hash: md5
-      md5: d006b718d498e93e1a9a78b8be8ef016
-      size: 924
+      md5: d8153d67d3505e054a40cfc481f525a3
+      size: 941
     - path: scripts/pipeline.py
       hash: md5
-      md5: 76f5143818095fc84a1f3f36ce1249db
-      size: 4378
+      md5: 1278d412f9847fc2796a384bb7165cd1
+      size: 3974
     params:
       params.yaml:
         data:
@@ -52,12 +52,12 @@ stages:
       size: 12919947
     - path: scripts/fit_model.py
       hash: md5
-      md5: b7191729bd3c0879280eded8e01d96c6
-      size: 1243
+      md5: d0c801204838e1690e56182c03be0ea8
+      size: 1268
     - path: scripts/pipeline.py
       hash: md5
-      md5: 76f5143818095fc84a1f3f36ce1249db
-      size: 4378
+      md5: 1278d412f9847fc2796a384bb7165cd1
+      size: 3974
     params:
       params.yaml:
         data:
@@ -111,12 +111,12 @@ stages:
       size: 5316
     - path: scripts/evaluate_model.py
       hash: md5
-      md5: 8ecda97286a5953fc85d17d4cb297b80
-      size: 4330
+      md5: bd079f4c73427bf40058d5a52bbba449
+      size: 4056
     - path: scripts/pipeline.py
       hash: md5
-      md5: 76f5143818095fc84a1f3f36ce1249db
-      size: 4378
+      md5: 1278d412f9847fc2796a384bb7165cd1
+      size: 3974
     params:
       params.yaml:
         data:

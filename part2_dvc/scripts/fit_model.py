@@ -1,10 +1,18 @@
-"""Шаг 2 DVC-пайплайна: обучает базовую модель оценки стоимости квартиры."""
+"""
+Шаг 2 DVC-пайплайна: обучает базовую модель оценки стоимости квартиры
+"""
 from __future__ import annotations
 
 import joblib
 from sklearn.metrics import mean_absolute_error
 
-from pipeline import build_model, load_params, path, read_dataset, split_dataset
+from pipeline import (
+    build_model
+    ,load_params
+    ,path
+    ,read_dataset
+    ,split_dataset
+)
 
 
 def main() -> None:

@@ -1,10 +1,16 @@
-"""Шаг 1 DVC-пайплайна: выгружает очищенный датасет из базы в CSV."""
+"""
+Шаг 1 DVC-пайплайна: выгружает очищенный датасет из базы в CSV
+"""
 from __future__ import annotations
 
 import pandas as pd
 from sqlalchemy import create_engine
 
-from pipeline import db_url, load_params, path
+from pipeline import (
+    db_url
+    ,load_params
+    ,path
+)
 
 
 def main() -> None:

@@ -1,24 +1,4 @@
 """Плагин Airflow: оповещения о статусе DAG в Telegram.
-
-Плагин регистрируется в Airflow (Admin -> Plugins) под именем
-``telegram_notifier`` и отдаёт два колбэка, которые DAG подключает как
-``on_success_callback`` и ``on_failure_callback``:
-
-* :func:`send_telegram_success_message` — DAG отработал успешно;
-* :func:`send_telegram_failure_message` — DAG или его задача упали.
-
-Сообщения уходят через ``TelegramHook`` из провайдера
-``apache-airflow-providers-telegram``.
-
-Токен бота и chat_id в репозитории не хранятся — они берутся из Airflow,
-в таком порядке:
-
-1. переменные Airflow ``telegram_bot_token`` и ``telegram_chat_id``;
-2. подключение ``telegram_default`` (Conn Type: HTTP, Password: токен бота,
-   Host: chat_id).
-
-Если ни переменные, ни подключение не настроены, колбэк пишет предупреждение
-в лог и не роняет DAG.
 """
 from __future__ import annotations
 
@@ -31,16 +11,17 @@ from airflow.models import Variable
 from airflow.plugins_manager import AirflowPlugin
 from airflow.providers.telegram.hooks.telegram import TelegramHook
 
-#: Подключение, из которого берутся токен и chat_id, если нет переменных.
+#: Подключение, из которого берутся токен и chat_id, если нет переменных
 TELEGRAM_CONN_ID = "telegram_default"
 
 log = logging.getLogger(__name__)
 
 
 def _build_hook() -> TelegramHook | None:
-    """Собирает ``TelegramHook`` из переменных или подключения Airflow.
+    """
+    Собирает TelegramHook из переменных или подключения Airflow
 
-    :return: готовый хук либо ``None``, если оповещения не настроены.
+    :return: готовый хук либо None, если оповещения не настроены
     """
     token = Variable.get("telegram_bot_token", default_var=None)
     chat_id = Variable.get("telegram_chat_id", default_var=None)
@@ -57,7 +38,9 @@ def _build_hook() -> TelegramHook | None:
 
 
 def _send(text: str) -> None:
-    """Отправляет готовое сообщение в Telegram, не прерывая работу DAG."""
+    """
+    Отправляет готовое сообщение в Telegram, не прерывая работу DAG
+    """
     hook = _build_hook()
     if hook is None:
         log.warning(
@@ -78,7 +61,9 @@ def _send(text: str) -> None:
 
 
 def _header(context: dict) -> str:
-    """Собирает общую часть сообщения: DAG, run_id и дату запуска."""
+    """
+    Собирает общую часть сообщения: DAG, run_id и дату запуска
+    """
     dag_id = context["dag"].dag_id if context.get("dag") else "unknown"
     run_id = context.get("run_id", "unknown")
     dag_run = context.get("dag_run")
@@ -94,12 +79,16 @@ def _header(context: dict) -> str:
 
 
 def send_telegram_success_message(context: dict) -> None:
-    """Колбэк успеха: сообщает, что DAG отработал без ошибок."""
+    """
+    Колбэк успеха: сообщает, что DAG отработал без ошибок
+    """
     _send("\n".join(["✅ <b>Успешно</b>", _header(context)]))
 
 
 def send_telegram_failure_message(context: dict) -> None:
-    """Колбэк неудачи: сообщает, какая задача упала и с какой ошибкой."""
+    """
+    Колбэк неудачи: сообщает, какая задача упала и с какой ошибкой
+    """
     lines = ["❌ <b>Ошибка</b>", _header(context)]
 
     task_instance = context.get("task_instance")
@@ -114,8 +103,9 @@ def send_telegram_failure_message(context: dict) -> None:
 
 
 class TelegramNotifierPlugin(AirflowPlugin):
-    """Регистрация плагина в Airflow."""
+    """
+    Регистрация плагина в Airflow
+    """
 
     name = "telegram_notifier"
-    # Колбэки доступны и как макросы Jinja: {{ macros.telegram_notifier... }}
     macros = [send_telegram_success_message, send_telegram_failure_message]

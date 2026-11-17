@@ -12,7 +12,6 @@ split:
   random_state: 42
 
 features:
-  # масштабируем: разные единицы измерения (метры, годы, градусы, этажи)
   numeric:
     - floor
     - kitchen_area
@@ -25,14 +24,11 @@ features:
     - ceiling_height
     - flats_count
     - floors_total
-  # тип дома — категория, а не число: кодируем one-hot
   categorical:
     - building_type_int
-  # бинарные признаки передаём как есть
   binary:
     - is_apartment
     - has_elevator
-  # building_id — идентификатор дома, для модели бесполезен и даёт утечку
   drop:
     - building_id
 

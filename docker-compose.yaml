@@ -1,16 +1,14 @@
 # Локальный Airflow 2.7.3 + PostgreSQL для данных (Windows / Docker Desktop)
 #
 # Сервисы:
-#   postgres-meta      — служебная БД Airflow (метаданные), наружу не торчит
-#   postgres-data      — ВАША база для таблиц, с Windows: localhost:${DATA_DB_PORT}
-#   airflow-init       — одноразово создаёт схему метаданных и пользователя admin
-#   airflow-webserver  — веб-интерфейс http://localhost:8080 (admin / admin)
+#   postgres-meta - служебная БД Airflow (метаданные), наружу не торчит
+#   postgres-data - локальная личная база, с Windows: localhost:${DATA_DB_PORT}
+#   airflow-init - одноразово создаёт схему метаданных и пользователя admin
+#   airflow-webserver - веб-интерфейс http://localhost:8080 (admin / admin)
 #   airflow-scheduler, airflow-triggerer
 #
-# Образ Airflow собирается из Dockerfile с пакетами из requirements.txt.
+# Образ Airflow собирается из Dockerfile с пакетами из requirements.txt
 
-# Имя проекта закреплено: тома с данными (pg-data, pg-meta) не зависят от
-# имени папки, в которой лежит репозиторий.
 name: airflow_local
 
 x-airflow-common: &airflow-common
@@ -74,7 +72,6 @@ services:
 
   airflow-init:
     <<: *airflow-common
-    # Образ собирается только здесь, остальные сервисы используют готовый
     build:
       context: .
       args:
